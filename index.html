@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kindle Clippings Parser</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { 
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #fef3c7 0%, #fde68a 50%, #fef3c7 100%);
+        }
+        .book-card { 
+            transition: all 0.3s ease;
+            background: white;
+            border: 1px solid #fed7aa;
+            cursor: pointer;
+        }
+        .book-card:hover { 
+            transform: translateY(-4px);
+            box-shadow: 0 10px 30px rgba(251, 146, 60, 0.2);
+            border-color: #fb923c;
+        }
+        .upload-section {
+            background: white;
+            border: 2px dashed #fdba74;
+            transition: all 0.3s ease;
+        }
+        .upload-section:hover {
+            border-color: #fb923c;
+            background: #fffbeb;
+        }
+        .upload-section.hidden-section {
+            opacity: 0;
+            height: 0;
+            padding: 0;
+            margin: 0;
+            overflow: hidden;
+            transition: all 0.5s ease;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+            transition: all 0.2s ease;
+        }
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(249, 115, 22, 0.3);
+        }
+        .btn-secondary {
+            background: white;
+            border: 1px solid #fed7aa;
+            color: #ea580c;
+            transition: all 0.2s ease;
+        }
+        .btn-secondary:hover {
+            background: #fffbeb;
+            border-color: #fb923c;
+        }
+        .search-box {
+            background: white;
+            border: 1px solid #fed7aa;
+            transition: all 0.3s ease;
+        }
+        .search-box:focus {
+            border-color: #fb923c;
+            box-shadow: 0 0 0 3px rgba(251, 146, 60, 0.1);
+            outline: none;
+        }
+        .cover-image {
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease;
+        }
+        .book-card:hover .cover-image {
+            transform: scale(1.05);
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            animation: fadeIn 0.2s ease;
+        }
+        .modal.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            max-width: 900px;
+            width: 90%;
+            max-height: 90vh;
+            overflow: hidden;
+            animation: slideUp 0.3s ease;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+        }
+        .quote-card {
+            background: #fffbeb;
+            border: 1px solid #fed7aa;
+            border-left: 3px solid #f97316;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+        .quote-card:hover {
+            border-left-color: #ea580c;
+            background: #fef3c7;
+        }
+        .quote-card.highlight-quote {
+            animation: highlightPulse 1s ease;
+            border-color: #fb923c;
+            background: #fed7aa;
+        }
+        .quote-text { color: #78350f; line-height: 1.7; }
+        .note-text { color: #92400e; font-style: italic; }
+        .dropdown {
+            position: relative;
+            display: inline-block;
+        }
+        .dropdown-content {
+            display: none;
+            position: absolute;
+            right: 0;
+            top: 100%;
+            background: white;
+            min-width: 180px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            border-radius: 8px;
+            z-index: 1;
+            margin-top: 4px;
+            border: 1px solid #fed7aa;
+        }
+        .dropdown.active .dropdown-content {
+            display: block;
+        }
+        .dropdown-item {
+            padding: 10px 16px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: #78350f;
+            font-size: 14px;
+        }
+        .dropdown-item:hover {
+            background: #fffbeb;
+        }
+        .dropdown-item:first-child {
+            border-radius: 8px 8px 0 0;
+        }
+        .dropdown-item:last-child {
+            border-radius: 0 0 8px 8px;
+        }
+        .progress-bar-container {
+            transition: opacity 0.5s ease, height 0.5s ease;
+        }
+        .progress-bar-container.hidden {
+            opacity: 0;
+            height: 0;
+            overflow: hidden;
+        }
+        .progress-bar {
+            transition: width 0.3s ease;
+            background: linear-gradient(90deg, #f97316 0%, #fb923c 100%);
+        }
+        #search-results {
+            background: white;
+            border: 1px solid #fed7aa;
+            border-radius: 0 0 12px 12px;
+            max-height: 400px;
+            overflow-y: auto;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            margin-top: -1px;
+            display: none;
+        }
+        #search-results.active {
+            display: block;
+        }
+        .search-container {
+            position: relative;
+            max-width: 42rem;
+            margin: 0 auto;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideUp {
+            from { transform: translateY(30px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes highlightPulse {
+            0%, 100% { background: #fffbeb; }
+            50% { background: #fed7aa; }
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #fef3c7;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #fb923c;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #f97316;
+        }
+    </style>
+</head>
+<body class="text-gray-900 min-h-screen flex flex-col items-center p-4 sm:p-8">
+    
+    <header class="w-full max-w-6xl mb-12 text-center pt-8">
+        <div class="mb-8">
+            <h1 class="text-5xl sm:text-6xl font-bold mb-4 tracking-tight bg-gradient-to-r from-orange-600 via-amber-600 to-orange-600 bg-clip-text text-transparent">
+                Kindle Clippings
+            </h1>
+            <p class="text-lg text-amber-800/70 mb-8 max-w-2xl mx-auto">
+                Your reading highlights, beautifully organized
+            </p>
+        </div>
+        
+        <div id="search-container" class="search-container" style="display: none;">
+            <div class="relative">
+                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                    <svg class="h-5 w-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                </div>
+                <input type="text" id="search" placeholder="Search across all your highlights..." 
+                    class="search-box w-full pl-12 pr-4 py-4 rounded-t-xl text-amber-900">
+            </div>
+            <div id="search-results"></div>
+        </div>
+    </header>
+
+    <main class="w-full max-w-6xl">
+        <section id="upload-section" class="mb-12 upload-section p-8 rounded-2xl">
+            <label for="file-upload" class="block mb-4 text-xl font-semibold text-orange-600">
+                <svg class="inline-block w-6 h-6 mr-2 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                </svg>
+                Upload Your Clippings
+            </label>
+            <p class="text-amber-700/60 mb-4 text-sm">Drop your My Clippings.txt file here</p>
+            <input type="file" id="file-upload" accept=".txt" 
+                class="w-full p-4 bg-amber-50 border border-amber-200 rounded-xl file:mr-4 file:py-2 file:px-6 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-orange-600 file:text-white hover:file:bg-orange-700 file:transition cursor-pointer">
+            
+            <div id="progress-container" class="progress-bar-container hidden mt-4">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-sm text-orange-700" id="progress-text">Processing...</span>
+                    <span class="text-sm text-orange-700" id="progress-percent">0%</span>
+                </div>
+                <div class="w-full bg-amber-200 rounded-full h-2 overflow-hidden">
+                    <div id="progress-bar" class="progress-bar h-full rounded-full" style="width: 0%"></div>
+                </div>
+            </div>
+        </section>
+
+        <section id="books" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-6"></section>
+    </main>
+
+    <!-- Modal -->
+    <div id="modal" class="modal">
+        <div class="modal-content">
+            <div class="sticky top-0 bg-white p-6 border-b border-amber-200 z-10">
+                <div class="flex items-start justify-between mb-4">
+                    <div class="flex-1">
+                        <h2 id="modal-title" class="text-2xl font-bold text-orange-700 mb-2"></h2>
+                        <p id="modal-author" class="text-amber-700 text-sm mb-1"></p>
+                        <p id="modal-count" class="text-amber-600 text-xs"></p>
+                    </div>
+                    <button onclick="closeModal()" class="text-amber-600 hover:text-orange-600 transition p-2">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+                
+                <div class="mb-4">
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <svg class="h-4 w-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                            </svg>
+                        </div>
+                        <input type="text" id="modal-search" placeholder="Search in this book..." 
+                            class="search-box w-full pl-10 pr-4 py-2.5 rounded-lg text-sm text-amber-900">
+                    </div>
+                </div>
+                
+                <div class="flex gap-3">
+                    <button id="modal-export-mla" class="btn-primary flex-1 text-white px-4 py-2.5 rounded-lg font-medium text-sm">
+                        Export MLA
+                    </button>
+                    <button id="modal-export-apa" class="btn-primary flex-1 text-white px-4 py-2.5 rounded-lg font-medium text-sm">
+                        Export APA
+                    </button>
+                </div>
+            </div>
+            <div id="modal-quotes" class="p-6 space-y-4 overflow-y-auto" style="max-height: calc(90vh - 280px);"></div>
+        </div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('file-upload');
+        const booksContainer = document.getElementById('books');
+        const searchInput = document.getElementById('search');
+        const searchResults = document.getElementById('search-results');
+        const searchContainer = document.getElementById('search-container');
+        const uploadSection = document.getElementById('upload-section');
+        const modal = document.getElementById('modal');
+        const modalSearch = document.getElementById('modal-search');
+        const progressContainer = document.getElementById('progress-container');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+        const progressPercent = document.getElementById('progress-percent');
+
+        let allQuotes = [];
+        let booksData = {};
+        let currentBook = null;
+        let allQuoteElements = [];
+
+        fileInput.addEventListener('change', handleFileUpload);
+
+        async function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            showProgress();
+            updateProgress(10, 'Reading file...');
+
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const text = e.target.result;
+                updateProgress(30, 'Parsing clippings...');
+                
+                await new Promise(resolve => setTimeout(resolve, 300));
+                parseClippings(text);
+                
+                updateProgress(60, 'Fetching book information...');
+                await fetchBookInfo();
+                
+                updateProgress(90, 'Rendering books...');
+                renderBooks();
+                collectAllQuotes();
+                
+                updateProgress(100, 'Complete!');
+                searchContainer.style.display = 'block';
+                
+                setTimeout(() => {
+                    hideProgress();
+                    uploadSection.classList.add('hidden-section');
+                }, 1000);
+            };
+            reader.readAsText(file);
+        }
+
+        function showProgress() {
+            progressContainer.classList.remove('hidden');
+        }
+
+        function hideProgress() {
+            progressContainer.classList.add('hidden');
+            progressBar.style.width = '0%';
+        }
+
+        function updateProgress(percent, text) {
+            progressBar.style.width = percent + '%';
+            progressPercent.textContent = percent + '%';
+            progressText.textContent = text;
+        }
+
+        function parseClippings(text) {
+            booksData = {};
+            const entries = text.split('==========').map(entry => entry.trim()).filter(entry => entry);
+
+            let pendingContent = null;
+            let lastQuotePerBook = {};
+
+            for (let i = 0; i < entries.length; i++) {
+                const lines = entries[i].split('\n').map(line => line.trim()).filter(line => line);
+
+                if (lines.length === 0) continue;
+
+                if (lines.length === 1) {
+                    pendingContent = lines[0];
+                    continue;
+                }
+
+                const titleLine = lines[0];
+                const metaLine = lines[1];
+                let content = lines.slice(2).join(' ');
+
+                const titleMatch = titleLine.match(/(.*?) \((.*?)\)$/);
+                const title = titleMatch ? titleMatch[1] : titleLine;
+                const author = titleMatch ? titleMatch[2].split(', ').reverse().join(' ') : 'Unknown';
+
+                const typeMatch = metaLine.match(/- Your (Highlight|Note) on page (\d+) \| Location (\d+-\d+|\d+) \| Added on (.*)/);
+                if (!typeMatch) continue;
+
+                const [, type, page, location, date] = typeMatch;
+
+                if (!booksData[title]) {
+                    booksData[title] = { author, quotes: [], cover: null, year: null, publisher: null };
+                    lastQuotePerBook[title] = null;
+                }
+
+                let quoteObj = { type, page, location, date, content, note: null };
+
+                if (pendingContent) {
+                    if (type === 'Note') {
+                        quoteObj.content = pendingContent;
+                        quoteObj.note = content;
+                        quoteObj.type = 'Highlight with Note';
+                    } else {
+                        quoteObj.content = pendingContent + ' ' + content;
+                    }
+                    pendingContent = null;
+                } else if (type === 'Note') {
+                    const lastQuote = lastQuotePerBook[title];
+                    if (lastQuote && lastQuote.location.split('-')[0] === location.split('-')[0]) {
+                        lastQuote.note = content;
+                        lastQuote.type = 'Highlight with Note';
+                        continue;
+                    } else {
+                        if (lastQuote) {
+                            quoteObj.content = lastQuote.content;
+                            quoteObj.note = content;
+                            quoteObj.type = 'Note Referencing Previous Highlight';
+                            quoteObj.page = lastQuote.page;
+                            quoteObj.location = lastQuote.location;
+                            quoteObj.date = lastQuote.date;
+                        } else {
+                            quoteObj.type = 'Standalone Note';
+                        }
+                    }
+                } else {
+                    quoteObj.content = content;
+                }
+
+                booksData[title].quotes.push(quoteObj);
+                lastQuotePerBook[title] = quoteObj;
+            }
+
+            Object.values(booksData).forEach(book => {
+                book.quotes.sort((a, b) => {
+                    const locA = parseInt(a.location.split('-')[0]);
+                    const locB = parseInt(b.location.split('-')[0]);
+                    return locA - locB;
+                });
+            });
+        }
+
+        async function fetchBookInfo() {
+            const titles = Object.keys(booksData);
+            for (let i = 0; i < titles.length; i++) {
+                const title = titles[i];
+                const data = booksData[title];
+                
+                try {
+                    const query = encodeURIComponent(`intitle:${title} inauthor:${data.author}`);
+                    const response = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${query}`);
+                    const json = await response.json();
+                    if (json.items && json.items[0]) {
+                        const volumeInfo = json.items[0].volumeInfo;
+                        data.cover = volumeInfo.imageLinks?.thumbnail || generateDefaultCover(title);
+                        data.year = volumeInfo.publishedDate?.split('-')[0] || 'Unknown';
+                        data.publisher = volumeInfo.publisher || 'Unknown';
+                    } else {
+                        data.cover = generateDefaultCover(title);
+                        data.year = 'Unknown';
+                        data.publisher = 'Unknown';
+                    }
+                } catch (error) {
+                    console.error(`Error fetching info for ${title}:`, error);
+                    data.cover = generateDefaultCover(title);
+                    data.year = 'Unknown';
+                    data.publisher = 'Unknown';
+                }
+                
+                const progress = 60 + ((i + 1) / titles.length) * 30;
+                updateProgress(Math.round(progress), `Fetching book ${i + 1} of ${titles.length}...`);
+            }
+        }
+
+        function generateDefaultCover(title) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 192;
+            const ctx = canvas.getContext('2d');
+
+            const gradient = ctx.createLinearGradient(0, 0, 0, 192);
+            gradient.addColorStop(0, '#f97316');
+            gradient.addColorStop(1, '#c2410c');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 128, 192);
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = 'bold 12px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            const words = title.split(' ');
+            let line = '';
+            let y = 80;
+            for (let i = 0; i < words.length; i++) {
+                const testLine = line + words[i] + ' ';
+                if (ctx.measureText(testLine).width > 110 && i > 0) {
+                    ctx.fillText(line, 64, y);
+                    line = words[i] + ' ';
+                    y += 16;
+                } else {
+                    line = testLine;
+                }
+                if (y > 140) break;
+            }
+            ctx.fillText(line, 64, y);
+
+            return canvas.toDataURL();
+        }
+
+        function renderBooks() {
+            booksContainer.innerHTML = '';
+            const sortedTitles = Object.keys(booksData).sort();
+            for (const title of sortedTitles) {
+                const data = booksData[title];
+                const bookCard = document.createElement('div');
+                bookCard.className = 'book-card p-4 rounded-xl flex flex-col items-center';
+                bookCard.onclick = () => openModal(title);
+
+                const img = document.createElement('img');
+                img.src = data.cover;
+                img.alt = `${title} cover`;
+                img.className = 'cover-image w-full aspect-[2/3] object-cover mb-4 rounded-lg';
+
+                const titleElem = document.createElement('h2');
+                titleElem.textContent = title;
+                titleElem.className = 'text-sm font-semibold text-orange-700 mb-1 text-center line-clamp-2';
+
+                const authorElem = document.createElement('p');
+                authorElem.textContent = data.author;
+                authorElem.className = 'text-amber-700/70 mb-2 text-xs text-center line-clamp-1';
+
+                const countElem = document.createElement('p');
+                countElem.textContent = `${data.quotes.length} highlight${data.quotes.length !== 1 ? 's' : ''}`;
+                countElem.className = 'text-orange-600 text-xs font-medium';
+
+                bookCard.appendChild(img);
+                bookCard.appendChild(titleElem);
+                bookCard.appendChild(authorElem);
+                bookCard.appendChild(countElem);
+
+                booksContainer.appendChild(bookCard);
+            }
+        }
+
+        function openModal(title, scrollToQuoteIndex = null) {
+            currentBook = title;
+            const data = booksData[title];
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-author').textContent = `By ${data.author}`;
+            document.getElementById('modal-count').textContent = `${data.quotes.length} highlight${data.quotes.length !== 1 ? 's' : ''}`;
+
+            const quotesContainer = document.getElementById('modal-quotes');
+            quotesContainer.innerHTML = '';
+            allQuoteElements = [];
+            modalSearch.value = '';
+
+            data.quotes.forEach((quote, index) => {
+                const quoteElem = document.createElement('div');
+                quoteElem.className = 'quote-card p-4 rounded-lg';
+                quoteElem.id = `quote-${index}`;
+                allQuoteElements.push(quoteElem);
+
+                let displayContent = '<div class="flex justify-between items-start mb-2">';
+                displayContent += '<div class="flex-1">';
+                
+                if (quote.type.includes('Note') && quote.content) {
+                    displayContent += `<p class="quote-text font-medium mb-2">"${quote.content}"</p>`;
+                    displayContent += `<p class="note-text text-sm">${quote.note}</p>`;
+                } else if (quote.note) {
+                    displayContent += `<p class="quote-text font-medium mb-2">"${quote.content}"</p>`;
+                    displayContent += `<p class="note-text text-sm">${quote.note}</p>`;
+                } else if (quote.type === 'Standalone Note') {
+                    displayContent += `<p class="note-text font-medium text-sm">${quote.content}</p>`;
+                } else {
+                    displayContent += `<p class="quote-text font-medium">"${quote.content}"</p>`;
+                }
+                
+                displayContent += '</div>';
+                displayContent += `
+                    <div class="dropdown ml-4">
+                        <button onclick="toggleDropdown(event, ${index})" class="text-amber-600 hover:text-orange-600 transition p-1">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"/>
+                            </svg>
+                        </button>
+                        <div class="dropdown-content">
+                            <div class="dropdown-item" onclick="copyQuote(${index}, 'quote')">Copy Quote</div>
+                            <div class="dropdown-item" onclick="copyQuote(${index}, 'mla')">Copy MLA Citation</div>
+                            <div class="dropdown-item" onclick="copyQuote(${index}, 'apa')">Copy APA Citation</div>
+                        </div>
+                    </div>
+                `;
+                displayContent += '</div>';
+                displayContent += `<p class="text-xs text-amber-700/70 mt-3">Page ${quote.page} • Location ${quote.location}</p>`;
+
+                quoteElem.innerHTML = displayContent;
+                quotesContainer.appendChild(quoteElem);
+            });
+
+            document.getElementById('modal-export-mla').onclick = () => exportQuotes(title, 'mla');
+            document.getElementById('modal-export-apa').onclick = () => exportQuotes(title, 'apa');
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+
+            if (scrollToQuoteIndex !== null) {
+                setTimeout(() => {
+                    const quoteElem = document.getElementById(`quote-${scrollToQuoteIndex}`);
+                    if (quoteElem) {
+                        quoteElem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        quoteElem.classList.add('highlight-quote');
+                        setTimeout(() => {
+                            quoteElem.classList.remove('highlight-quote');
+                        }, 2000);
+                    }
+                }, 100);
+            }
+        }
+
+        function toggleDropdown(event, index) {
+            event.stopPropagation();
+            const dropdown = event.target.closest('.dropdown');
+            const wasActive = dropdown.classList.contains('active');
+            
+            // Close all dropdowns
+            document.querySelectorAll('.dropdown').forEach(d => d.classList.remove('active'));
+            
+            // Toggle the clicked one
+            if (!wasActive) {
+                dropdown.classList.add('active');
+            }
+        }
+
+        function copyQuote(index, type) {
+            const data = booksData[currentBook];
+            const quote = data.quotes[index];
+            let text = '';
+
+            if (type === 'quote') {
+                text = quote.content;
+                if (quote.note) text += `\n\nNote: ${quote.note}`;
+            } else if (type === 'mla') {
+                text = `"${quote.content}"`;
+                if (quote.note) text += `\n\nNote: ${quote.note}`;
+                text += ` (${data.author}, ${currentBook} ${quote.page}).`;
+            } else if (type === 'apa') {
+                text = `"${quote.content}"`;
+                if (quote.note) text += `\n\nNote: ${quote.note}`;
+                text += ` (${data.author}, ${data.year || 'n.d.'}, p. ${quote.page}).`;
+            }
+
+            navigator.clipboard.writeText(text).then(() => {
+                const dropdowns = document.querySelectorAll('.dropdown');
+                dropdowns.forEach(d => d.classList.remove('active'));
+            });
+        }
+
+        function closeModal() {
+            modal.classList.remove('active');
+            document.body.style.overflow = '';
+            currentBook = null;
+            allQuoteElements = [];
+        }
+
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeModal();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeModal();
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.dropdown')) {
+                document.querySelectorAll('.dropdown').forEach(d => d.classList.remove('active'));
+            }
+        });
+
+        modalSearch.addEventListener('input', (e) => {
+            const term = e.target.value.toLowerCase();
+            
+            allQuoteElements.forEach(elem => {
+                const text = elem.textContent.toLowerCase();
+                if (!term || text.includes(term)) {
+                    elem.style.display = 'block';
+                } else {
+                    elem.style.display = 'none';
+                }
+            });
+        });
+
+        function collectAllQuotes() {
+            allQuotes = [];
+            Object.entries(booksData).forEach(([title, data]) => {
+                data.quotes.forEach((quote, index) => {
+                    let fullContent = quote.content;
+                    if (quote.note) fullContent += ' ' + quote.note;
+                    allQuotes.push({ title, index, ...quote, fullContent });
+                });
+            });
+        }
+
+        searchInput.addEventListener('input', handleSearch);
+
+        function handleSearch(event) {
+            const term = event.target.value.toLowerCase();
+            if (!term) {
+                searchResults.classList.remove('active');
+                searchResults.innerHTML = '';
+                return;
+            }
+
+            const matches = allQuotes.filter(quote => quote.fullContent.toLowerCase().includes(term));
+            const topMatches = matches.slice(0, 10);
+
+            searchResults.innerHTML = '';
+            searchResults.classList.add('active');
+            
+            if (topMatches.length === 0) {
+                searchResults.innerHTML = '<p class="p-4 text-amber-700/60 text-center">No results found.</p>';
+                return;
+            }
+
+            const list = document.createElement('div');
+            list.className = 'space-y-3 p-4';
+            topMatches.forEach(match => {
+                const item = document.createElement('div');
+                item.className = 'quote-card p-4 rounded-lg cursor-pointer';
+                item.onclick = () => {
+                    openModal(match.title, match.index);
+                    searchResults.classList.remove('active');
+                    searchResults.innerHTML = '';
+                    searchInput.value = '';
+                };
+
+                let displayContent = '';
+                if (match.type.includes('Note') && match.content) {
+                    displayContent += `<p class="quote-text font-medium text-sm mb-2">"${match.content}"</p>`;
+                    displayContent += `<p class="note-text text-xs">${match.note}</p>`;
+                } else if (match.note) {
+                    displayContent += `<p class="quote-text font-medium text-sm mb-2">"${match.content}"</p>`;
+                    displayContent += `<p class="note-text text-xs">${match.note}</p>`;
+                } else if (match.type === 'Standalone Note') {
+                    displayContent += `<p class="note-text font-medium text-xs">${match.content}</p>`;
+                } else {
+                    displayContent += `<p class="quote-text font-medium text-sm">"${match.content}"</p>`;
+                }
+                displayContent += `<p class="text-xs text-amber-700/70 mt-2">${match.title} • Page ${match.page}</p>`;
+
+                item.innerHTML = displayContent;
+                list.appendChild(item);
+            });
+            searchResults.appendChild(list);
+        }
+
+        function exportQuotes(title, format) {
+            const data = booksData[title];
+            let exportText = `Quotes from ${title} by ${data.author}\n\n`;
+
+            data.quotes.forEach(quote => {
+                let quoteText = `"${quote.content}"`;
+                if (quote.note) {
+                    quoteText += `\nNote: ${quote.note}`;
+                } else if (quote.type === 'Standalone Note') {
+                    quoteText = `Note: ${quote.content}`;
+                }
+
+                if (format === 'mla') {
+                    exportText += `${data.author}. ${quoteText} ${title}, ${data.publisher}, ${data.year}, p. ${quote.page}.\n\n`;
+                } else if (format === 'apa') {
+                    exportText += `${data.author}. (${data.year}). ${title}. ${data.publisher}. (${quoteText}, p. ${quote.page})\n\n`;
+                }
+            });
+
+            const blob = new Blob([exportText], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${title}_${format.toUpperCase()}.txt`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+</html>
